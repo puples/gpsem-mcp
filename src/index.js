@@ -143,7 +143,8 @@ const DECOUVERTE = ['decouverte', 'découverte', 'discovery'].includes(String(pr
  */
 const REGLE_CHUTE = `LE SITE D'ABORD : getLostPages (days 28 ou 90) donne attribution — début de la chute (rupture de la courbe), événements
       du site des 45 jours avant (refonte, migration, CMS, thème, domaine, robots.txt, lots de redirections ou de suppressions, notés dans
-      l'historique) avec leurs contrôles, causes concurrentes, verdict. Un tel événement est une cause candidate PRIORITAIRE sur toute mise à jour
+      l'historique, ET changements datés dans les archives du web : la recherche de différences est lancée d'office, ses événements ont
+      source=archives et a_confirmer=true) avec leurs contrôles, causes concurrentes, verdict. Un tel événement est une cause candidate PRIORITAIRE sur toute mise à jour
       Google. Terminer ses contrôles avant de conclure : pages perdues = URL migrées ? redirections (lancer le checkUrlsBulk prêt dans
       controles[].a_lancer) ; indexation qui passe de l'ancien au nouveau (runIndexTests) ; 404 en hausse ; title et contenus repris. Une mise à
       jour n'est retenue que si ces contrôles sont propres, si des pages NON concernées chutent aussi, si la chute commence à ± 2 jours du début du
@@ -151,7 +152,10 @@ const REGLE_CHUTE = `LE SITE D'ABORD : getLostPages (days 28 ou 90) donne attrib
       chevauchent (chevauchement=true), ne JAMAIS annoncer une cause unique : donner les causes concurrentes, la part des pages et des clics
       perdus de chacune et la confiance, et mesurer chaque événement à part (causes[].mesurer : getEventImpact puis getCounterfactualImpact, sur
       la bascule puis sur la mise à jour). Sans événement noté, si attribution.question existe (vague de 301, URL disparues, gabarits changés),
-      POSER la question à l'utilisateur au lieu de conclure ; s'il confirme, noter la bascule (addSiteHistorique, code et date donnés).`;
+      POSER la question à l'utilisateur au lieu de conclure ; s'il confirme, noter la bascule (addSiteHistorique, code et date donnés).
+      Archives (attribution.archives.etat) : en_cours / lancee = relire getLostPages plus tard (getDifferenceSearch id), ne pas conclure avant ;
+      trop_espacees = écrire « changement possible, archives trop espacées pour le dater », croiser avec l'historique des crawls et ce que
+      l'on observe du site, et ne pas conclure à la mise à jour Google. Un changement des archives se fait confirmer par l'utilisateur, puis noter.`;
 
 const CONSIGNES = [
   ['socle', `GPSEM est une plateforme SEO et SEA. Ces outils lisent et modifient les données d'un compte GPSEM (entreprise, sites, pages, audits, publicité).
@@ -206,7 +210,7 @@ gpsem-audit ; ce qui suit est le diagnostic courant.
    c. Google, ensuite : listGoogleUpdates autour de la date. Si la baisse commence pendant un déploiement : getNavrankAnalysis update=id (4 semaines
       avant / après). Core update = qualité perçue de l'ensemble du site ; spam / link spam = pratiques (liens, contenus, pages piratées) ;
       helpful content / reviews = contenus. Une coïncidence de dates est un indice, jamais une preuve : le dire.
-   d. Archives : startDifferenceSearch sur 3 à 10 adresses représentatives (accueil, pages qui ont le plus perdu, une page de chaque modèle)
+   d. Archives : getLostPages lance déjà d'office une recherche (accueil + pages les plus perdues) ; pour aller plus loin, startDifferenceSearch sur 3 à 10 adresses représentatives (accueil, pages qui ont le plus perdu, une page de chaque modèle)
       sur une période qui encadre la baisse. Lire les dates des gros changements et leur champ google : changement AVANT la mise à jour = il
       a pu être jugé par elle ; changement APRÈS = souvent une réaction à la baisse (ou sans lien) ; aucun changement = chercher ailleurs.
       Si changement : inspecter ce qui a bougé — getDifferenceSearch url=… (passages ajoutés / retirés, fichiers CSS et JS), getDifferenceCapture

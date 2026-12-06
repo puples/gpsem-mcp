@@ -511,9 +511,15 @@ Modes :
   bug de rapport ; motif répété = saisonnalité ; déclin lent = demande. Toujours segmenter la perte (répertoire ou modèle de page, pays,
   appareil, type de recherche : getSearchConsoleFolders, querySearchConsole). ${REGLE_CHUTE}
 - migration, refonte, changement de CMS : la première cause de perte est le plan de redirection (absent, partiel, en 302, vers l'accueil,
-  chaîné). Point zéro, puis chaque ancienne URL qui a du trafic, des liens ou des requêtes reçoit une cible équivalente (un type de page vers
-  le même type) ; contrôle par checkUrlsBulk (« ancienne ; attendue » : 301 sans chaîne, arrivée en 200 sur la cible attendue, pas de noindex
-  ni de canonique vers l'ancien domaine ou la préproduction). Jour J : crawler les pages du point zéro, inspecter l'indexation des pages clés,
+  chaîné). Point zéro ; préproduction rattachée au site (setPreprodCrawlSettings : url sur un autre hôte, login / password HTTP, robots et
+  noindex ignorés ; ne jamais recopier le mot de passe), crawl (launchPreprodCrawl, suivre listPreprodCrawls jusqu'à « importe »), recette
+  par compareCrawls from=dernier crawl du site, to=crawl de préproduction (disparues = à rediriger ; titre, h1, contenu = reprise). Plan de
+  redirection calculé par GPSEM, sans IA (buildRedirectPlan new_crawl_id ou new_sitemap, rules pour les types de page : chaque ancienne URL
+  qui a du trafic, des liens ou des requêtes reçoit une cible équivalente, un type de page vers le même type, avec score et justification) ;
+  ne relire que getRedirectPlan level=a_decider puis a_verifier, les plus porteuses de clics d'abord, corriger par updateRedirectPlanLines
+  (jamais l'accueil par défaut : 410 si le contenu est retiré), puis exportRedirectPlan (htaccess, nginx, wordpress, shopify) et donner le
+  fichier à poser. Après la bascule : checkRedirectPlan (301 sans chaîne, arrivée en 200 sur la cible prévue) ; pour une liste libre,
+  checkUrlsBulk (« ancienne ; attendue », pas de noindex ni de canonique vers l'ancien domaine ou la préproduction). Jour J : crawler les pages du point zéro, inspecter l'indexation des pages clés,
   garder la même propriété GA4 ; changement d'adresse dans la Search Console seulement pour un vrai changement de domaine. Après : comparer
   page par page avec le point zéro (getAuditChanges), suivre l'indexation, garder les redirections au moins un an. Règle de rattrapage : si la
   nouvelle URL n'est pas encore indexée, remettre l'ancienne ; sinon 301.

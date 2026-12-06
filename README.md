@@ -6,7 +6,7 @@ Serveur [MCP](https://modelcontextprotocol.io) de [GPSEM](https://app.gpsem.io) 
 - **Historique des modifications** : lire et ajouter des événements (site, page, catégorie, archive), dont chaque lien interne avec sa page source et sa date, pour mesurer l’effet de chaque changement sur le crawl, l’indexation et le trafic.
 - **Indexation** : état des tests d'indexation du site (bilan, file d'attente, erreurs, lancements), test immédiat de pages précises ou par lot, demandes d'indexation à Google (API Indexing, quota de 200 par jour et par clé) et leur historique.
 - **Search Console, GA4, Bing Webmaster, Merchant Center, YouTube** : interrogés en direct avec les connexions déjà faites dans GPSEM, sans rien reconnecter. Search Console et GA4 acceptent des requêtes libres (dimensions, métriques, filtres, périodes).
-- **Audit SEO** : sections collectées à la demande ; 14 types de rapports préréglés (express, résultats, visibilité, trafic, concurrence, indexation, contenus, maillage, performance, historique, cadrage, technique, complet, Knowledge Graph), en aperçu, PDF et PowerPoint ; scores, plan d’action priorisé avec gain estimé, suivi des actions.
+- **Audit SEO** (serveur dédié **gpsem-audit**) : sections collectées à la demande ; types de rapports préréglés (express, résultats, visibilité, trafic, concurrence, indexation, contenus, maillage, performance, historique, cadrage, technique, complet, Knowledge Graph), en aperçu, PDF et PowerPoint ; scores, plan d’action priorisé avec gain estimé, suivi des actions.
 - **Rapports mis en page** : rapports prêts à l'emploi (mensuel, direction, hebdomadaire, visibilité Google, audience, indexation, technique, contenus, e-commerce, IA, bilan annuel) calculés pour la période voulue, avec comparaison ; chiffres lisibles par l'assistant, composition d'un rapport sur mesure à partir d'une centaine de modules, et lien public (aperçu + PDF, sans connexion, période figée, révocable) à insérer dans un e-mail.
 - **Outils GPSEM** : 57 tableaux et croisements (opportunités, concurrence Semrush, saisonnalité, motifs des non indexées, activité de Google, liens internes datés…) des écrans et de la boîte à outils, groupés par thème (indexation, contenus et pruning, mots-clés et Search Console, maillage, netlinking, analytics et conversions, planning éditorial).
 - **Tableaux croisés e-commerce** : une cinquantaine de tableaux par fiche produit qui croisent catalogue, Search Console, Google Analytics 4, Merchant Center, crawl et tests d'indexation (position × ventes, ruptures qui coûtent, requêtes d'achat, fiches jumelles, liens internes × demande, qualité du flux, prix du marché, saisonnalité…). Modules `ecommerce_*` de `listReportModules`, lus avec `getReportData` (`modules=…`, et `settings` pour choisir la vue et le nombre de lignes) ; chaque ligne porte l'adresse de la page.
@@ -21,7 +21,8 @@ Serveur [MCP](https://modelcontextprotocol.io) de [GPSEM](https://app.gpsem.io) 
 - **Synchronisation CMS** : envoyer une page vers le CMS du site, réimporter une page, synchroniser tout le site.
 - **Spots de liens (ninjalinking)** : annuaire de sites où obtenir un lien soi-même, sans achat (annuaires, fiches d'entreprise, profils, partage…), filtré par type, cible (site, entreprise ou personne), portée locale / nationale / internationale, pays, langue, gratuité, lien suivi et risque white / grey / black (black hat bloqué tant que le site ne l'a pas activé). Procédure par cible, suivi « à faire / en cours / obtenu », backlink inscrit dans GPSEM, liens planifiés à réaliser.
 - **Backlinks (MyBack.link)** : crédit, coût des options, ancres déjà utilisées, historique des commandes, commande de backlinks vers vos pages. L'achat via le MCP est désactivé par défaut : il s'active dans GPSEM, paramètres MyBack.link de l'entreprise, avec un plafond mensuel et un nombre maximal d'articles par commande.
-- **Compte** : ajout de site (dans la limite de l'abonnement), coordonnées de l'entreprise, paramètres du site, mentions légales.
+- **Compte** (serveur dédié **gpsem-gestion**) : ajout de site (dans la limite de l'abonnement), coordonnées de l'entreprise, paramètres du site, mentions légales, jalons datés du site dans l'historique (mise en ligne, refonte, changement de CMS, de domaine, gel des contenus).
+- **Attribution d'une chute de trafic** : les pages en chute (`getLostPages`) donnent les causes concurrentes avec leur part des pages et des clics perdus et une confiance ; un événement du site (refonte, migration, CMS) des 45 jours avant passe avant toute mise à jour Google, qui n'est retenue que si ses quatre conditions tiennent ; une bascule non déclarée fait poser une question.
 
 Les outils sont générés au démarrage depuis la spécification OpenAPI de l'API GPSEM : toute nouvelle route de l'API devient un outil, sans mise à jour du paquet.
 
@@ -51,21 +52,28 @@ Dans le fichier de configuration MCP du client (`claude_desktop_config.json`, `.
 }
 ```
 
-### Trois serveurs : GPSEM SEO, GPSEM Ads, GPSEM Netlinking
+### Six serveurs : GPSEM SEO, Audit, Gestion, Ads, Netlinking, Tracking
 
-Le paquet contient quatre serveurs nommés, un par agent. **Le même jeton sert aux quatre** (jeton « Tout GPSEM »). Pour cloisonner un agent, un jeton peut aussi être limité à un domaine (fiche entreprise → *API GPSEM* → *Périmètre*) : GPSEM refuse alors toute opération hors domaine (`403 scope_denied`), même appelée directement.
+Le paquet contient six serveurs nommés, un par agent. **Le même jeton sert aux six** (jeton « Tout GPSEM »). Pour cloisonner un agent, un jeton peut aussi être limité à un domaine (fiche entreprise → *API GPSEM* → *Périmètre*) : GPSEM refuse alors toute opération hors domaine (`403 scope_denied`), même appelée directement.
 
 | Serveur | Commande | Modules (socle toujours) | Outils |
 |---|---|---|---|
-| **gpsem-seo** | `npx -y -p github:puples/gpsem-mcp gpsem-seo` | `seo` ; `local` sur demande (`GPSEM_MODULES=seo,local`) | 193 |
-| **gpsem-ads** | `npx -y -p github:puples/gpsem-mcp gpsem-ads` | `sea` (conseil), `campagnes` (création) ; un seul des deux avec `GPSEM_MODULES` | 170 |
-| **gpsem-tracking** | `npx -y -p github:puples/gpsem-mcp gpsem-tracking` | `tracking` (audit des tags, du consentement et des conversions mesurées) + lectures utiles : santé des conversions Google Ads, régies face à GA4, GA4 libre, attribution | 58 |
-| **gpsem-netlinking** | `npx -y -p github:puples/gpsem-mcp gpsem-netlinking` | `netlinking` (spots, achat MyBack.link, liens suivis) + lectures Search Console pour choisir les pages | 62 |
+| **gpsem-seo** | `npx -y -p github:puples/gpsem-mcp gpsem-seo` | `seo` (SEO courant : Search Console, GA4, contenus, mots-clés, maillage, Screaming Frog, indexation, rédaction, synchro CMS, veille) ; `local` sur demande (`GPSEM_MODULES=seo,local`) | 167 |
+| **gpsem-audit** | `npx -y -p github:puples/gpsem-mcp gpsem-audit` | `audit` : audits de lancement, de migration / refonte / changement de CMS, de chute de trafic, de croissance, contrôle périodique — rapports d'audit, Opquast, crawls et comparaisons, préproduction, plan de redirection, indexation, et les lectures que ces audits demandent (Search Console, pages en chute et attribution des causes, GA4, contrôle d'URL en masse, mesure d'effet) | 99 |
+| **gpsem-gestion** | `npx -y -p github:puples/gpsem-mcp gpsem-gestion` | `gestion` : compte et entreprise (fiche, informations), sites (création, réglages, mentions légales), historique et jalons datés | 42 |
+| **gpsem-ads** | `npx -y -p github:puples/gpsem-mcp gpsem-ads` | `sea` (conseil), `campagnes` (création) ; un seul des deux avec `GPSEM_MODULES` | 162 |
+| **gpsem-tracking** | `npx -y -p github:puples/gpsem-mcp gpsem-tracking` | `tracking` (audit des tags, du consentement et des conversions mesurées) + lectures utiles : santé des conversions Google Ads, régies face à GA4, GA4 libre, attribution | 50 |
+| **gpsem-netlinking** | `npx -y -p github:puples/gpsem-mcp gpsem-netlinking` | `netlinking` (spots, achat MyBack.link, liens suivis) + lectures Search Console pour choisir les pages | 54 |
+
+Nombres d'outils mesurés à la 0.27.0 (`npm run check` avec `GPSEM_PROFIL`) sur la spécification en ligne ; le socle compte 34 outils (liste des sites, pages, historique, rapports, outils GPSEM, archives du web, mises à jour Google, mesure d'effet, connaissances). Depuis la 0.27.0, la fiche entreprise, les réglages et les mentions légales des sites et la création de site ne sont plus dans le socle (serveur gpsem-gestion), et les rapports d'audit et Opquast ont quitté gpsem-seo pour gpsem-audit. Un outil peut figurer dans plusieurs serveurs (Search Console, crawls et indexation sont dans gpsem-seo et gpsem-audit).
 
 ```bash
 claude mcp add gpsem-seo -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -p github:puples/gpsem-mcp gpsem-seo
 claude mcp add gpsem-ads -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -p github:puples/gpsem-mcp gpsem-ads
 claude mcp add gpsem-netlinking -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -p github:puples/gpsem-mcp gpsem-netlinking
+claude mcp add gpsem-tracking -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -p github:puples/gpsem-mcp gpsem-tracking
+claude mcp add gpsem-audit -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -p github:puples/gpsem-mcp gpsem-audit
+claude mcp add gpsem-gestion -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -p github:puples/gpsem-mcp gpsem-gestion
 ```
 
 ```json
@@ -73,12 +81,14 @@ claude mcp add gpsem-netlinking -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -
   "mcpServers": {
     "gpsem-seo": { "command": "npx", "args": ["-y", "-p", "github:puples/gpsem-mcp", "gpsem-seo"], "env": { "GPSEM_API_TOKEN": "gpsem_votre_token" } },
     "gpsem-ads": { "command": "npx", "args": ["-y", "-p", "github:puples/gpsem-mcp", "gpsem-ads"], "env": { "GPSEM_API_TOKEN": "gpsem_votre_token" } },
-    "gpsem-netlinking": { "command": "npx", "args": ["-y", "-p", "github:puples/gpsem-mcp", "gpsem-netlinking"], "env": { "GPSEM_API_TOKEN": "gpsem_votre_token" } }
+    "gpsem-netlinking": { "command": "npx", "args": ["-y", "-p", "github:puples/gpsem-mcp", "gpsem-netlinking"], "env": { "GPSEM_API_TOKEN": "gpsem_votre_token" } },
+    "gpsem-audit": { "command": "npx", "args": ["-y", "-p", "github:puples/gpsem-mcp", "gpsem-audit"], "env": { "GPSEM_API_TOKEN": "gpsem_votre_token" } },
+    "gpsem-gestion": { "command": "npx", "args": ["-y", "-p", "github:puples/gpsem-mcp", "gpsem-gestion"], "env": { "GPSEM_API_TOKEN": "gpsem_votre_token" } }
   }
 }
 ```
 
-Dans un serveur nommé, `GPSEM_MODULES` ne peut que réduire la liste : un module d'un autre serveur est ignoré (avec un message). `GPSEM_PROFIL=seo`, `ads` ou `netlinking` fait la même chose avec la commande `gpsem-mcp` d'origine ; sans profil, `gpsem-mcp` reste le serveur complet. Le **mode découverte** (`GPSEM_MODE=decouverte`) marche avec chaque serveur : 3 outils, et `findTools` ne cherche que dans le domaine du serveur.
+Dans un serveur nommé, `GPSEM_MODULES` ne peut que réduire la liste : un module d'un autre serveur est ignoré (avec un message). `GPSEM_PROFIL=seo`, `ads`, `netlinking`, `tracking`, `audit` ou `gestion` fait la même chose avec la commande `gpsem-mcp` d'origine ; sans profil, `gpsem-mcp` reste le serveur complet. Le **mode découverte** (`GPSEM_MODE=decouverte`) marche avec chaque serveur : 3 outils, et `findTools` ne cherche que dans le domaine du serveur.
 
 ### Variables d'environnement
 
@@ -90,20 +100,22 @@ Dans un serveur nommé, `GPSEM_MODULES` ne peut que réduire la liste : un modul
 | `GPSEM_MAX_CHARS` | facultatif | Taille maximale d'une réponse transmise à l'assistant (défaut 60 000 caractères) |
 | `GPSEM_EXPORT_DIR` | facultatif | Dossier où l'assistant peut enregistrer les réponses complètes en fichier (voir *Export en fichier*). Absent : pas d'export en fichier |
 | `GPSEM_EXPORT_MAX_PAGES` | facultatif | Nombre maximal de pages enchaînées par `toutes_les_pages` (défaut 200) |
-| `GPSEM_MODULES` | facultatif | Modules chargés, séparés par des virgules : `seo`, `sea`, `campagnes`, `local`, `netlinking` (le socle est toujours chargé). Absent : tous les modules |
-| `GPSEM_PROFIL` | facultatif | `seo`, `ads` ou `netlinking` : borne les modules comme les serveurs nommés |
+| `GPSEM_MODULES` | facultatif | Modules chargés, séparés par des virgules : `gestion`, `seo`, `audit`, `sea`, `campagnes`, `local`, `netlinking`, `tracking` (le socle est toujours chargé). Absent : tous les modules |
+| `GPSEM_PROFIL` | facultatif | `seo`, `audit`, `gestion`, `ads`, `netlinking` ou `tracking` : borne les modules comme les serveurs nommés |
 | `GPSEM_MODE` | facultatif | `decouverte` : 3 outils seulement (`findTools`, `describeTool`, `callTool`) au lieu de la liste complète. Absent : liste complète |
 
 Le token reste sur votre poste : le serveur MCP appelle directement l'API GPSEM, sans intermédiaire.
 
 ### Modules et mode découverte
 
-Avec tous les modules, le serveur décrit plus de 500 outils (523 à la 0.26.0) à l'assistant au début de chaque conversation, soit environ 145 000 tokens. Ne chargez que les modules utiles :
+Avec tous les modules, le serveur décrit plus de 500 outils (523 à la 0.27.0) à l'assistant au début de chaque conversation, soit environ 145 000 tokens. Ne chargez que les modules utiles :
 
 | Module | Contenu | Outils | ≈ tokens |
 |---|---|---|---|
-| socle (toujours) | compte, sites, pages, historique, rapports, outils GPSEM, connaissances | 42 | 12 000 |
-| `seo` | Search Console, GA4, audit, contenus, Screaming Frog, indexation, rédaction, synchro CMS, Opquast, veille | 151 | 44 500 |
+| socle (toujours) | liste des sites, pages, historique, rapports, outils GPSEM, archives du web, mises à jour Google, mesure d'effet, connaissances | 34 | 10 600 |
+| `gestion` | compte et entreprise, sites (création, réglages, mentions légales) | 8 | 1 600 |
+| `seo` | SEO courant : Search Console, GA4, contenus, mots-clés, maillage, Screaming Frog, indexation, rédaction, synchro CMS, veille | 133 | 39 400 |
+| `audit` | rapports d'audit, Opquast, crawls et comparaisons, préproduction, plan de redirection, et les lectures des audits (Search Console, GA4, indexation, mesure) | 65 | 20 500 |
 | `sea` | conseil publicité : analyse et pilotage Google Ads, Microsoft Ads, Meta Ads, autres régies, changements à valider ; mesure (historique long, table hebdomadaire, impact v2, contrôle synthétique, modèle de mix média, tests géographiques) | 114 | 30 500 |
 | `campagnes` | création de campagnes Google Ads : fiche économique, plans Search / Performance Max / Demand Gen / YouTube / Display / Shopping, audiences, lieux, mots-clés, images, création en pause | 31 | 13 000 |
 | `local` | SEO local : établissements, fiches, avis, géogrille, publications | 179 | 43 500 |
@@ -185,7 +197,7 @@ La réponse **complète** est écrite dans le fichier, sans la troncature de `GP
 - **Données par étapes** : les grosses réponses sont résumées ou paginées (sections d'audit : `data_index` puis `data=` / `bloc=` ; cartographie : `cluster=`, `q=`, `page_id=` ; listes : `limit`, `page`). Au-delà de `GPSEM_MAX_CHARS`, la réponse est tronquée avec une indication pour affiner la demande.
 - **Historique** : l'assistant lit `getHistoriqueCodes` et choisit le code le plus précis, ou le code générique de la cible (`100-09-001` site, `300-09-001` page, `310-09-001` catégorie, `320-09-001` archive). Les événements ajoutés par le MCP portent la source `mcp`.
 - **Éditeurs de contenu** : avant de modifier un contenu, l'assistant lit l'éditeur de la page (`getPage`, champ `editor`). Page en blocs : les délimiteurs de blocs sont conservés. Page Elementor : il modifie la structure (`elementor_data`) en gardant identifiants et réglages de style ; un contenu qui ne correspond plus à la structure est refusé plutôt que d'écraser la mise en page. Les widgets et leurs réglages viennent de `getContentEditors`.
-- **Cas d'usage guidés** : les consignes du serveur décrivent comment enchaîner les outils pour quatre demandes types — audit après un problème (dater la baisse dans Search Console, la rapprocher des mises à jour Google, chercher les changements du site dans l'historique et les archives du web, inspecter thème, outils et scripts en cas de changement ou de piratage), audit pour améliorer le site, recherche de gains de positions, suivi d'un site ou d'une URL (attendre le passage de Google, visible dans l'historique, avant de juger l'effet d'une modification).
+- **Cas d'usage guidés** : les consignes du serveur décrivent comment enchaîner les outils pour quatre demandes types — diagnostic d'un problème (dater la baisse dans Search Console, examiner d'abord les changements du site des 45 jours avant — historique, attribution des pages en chute, archives du web — puis seulement les mises à jour Google, inspecter thème, outils et scripts en cas de changement ou de piratage), amélioration du site, recherche de gains de positions, suivi d'un site ou d'une URL (attendre le passage de Google, visible dans l'historique, avant de juger l'effet d'une modification). Le serveur gpsem-audit ajoute les modes d'audit (lancement, migration / refonte / changement de CMS, chute, croissance, contrôle périodique) : déroulé commun cadrage → point zéro → diagnostic → décisions humaines → exécution → mesure à J+1 / 7 / 30 / 90.
 - **Actions à effet réel** (publication CMS, rédaction automatique, création de site, génération d'audit, modification du compte) : signalées aux clients MCP comme non en lecture seule ; l'assistant est invité à demander confirmation.
 
 ## Vérifier l'installation

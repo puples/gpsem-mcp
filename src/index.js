@@ -14,8 +14,9 @@
  *   GPSEM_EXPORT_DIR (facultatif)  dossier où les outils de lecture peuvent enregistrer leur réponse complète
  *                                  (arguments enregistrer_sous et toutes_les_pages) ; absent : pas d'export en fichier
  *   GPSEM_EXPORT_MAX_PAGES (facultatif) nombre maximal de pages enchaînées par toutes_les_pages (défaut 200)
- *   GPSEM_MODULES    (facultatif)  modules chargés : seo, sea, campagnes, local, netlinking, tracking (socle toujours) ; absent = tous
- *   GPSEM_PROFIL     (facultatif)  seo, ads, netlinking ou tracking : serveur nommé gpsem-seo / gpsem-ads / gpsem-netlinking / gpsem-tracking
+ *   GPSEM_MODULES    (facultatif)  modules chargés : gestion, seo, audit, sea, campagnes, local, netlinking, tracking (socle toujours) ; absent = tous
+ *   GPSEM_PROFIL     (facultatif)  seo, ads, netlinking, tracking, audit ou gestion : serveur nommé gpsem-seo / gpsem-ads / gpsem-netlinking /
+ *                                  gpsem-tracking / gpsem-audit / gpsem-gestion
  *                                  (aussi par les commandes du même nom)
  *   GPSEM_MODE       (facultatif)  decouverte = 3 outils (findTools, describeTool, callTool) au lieu de la liste complète
  */
@@ -43,8 +44,10 @@ const METHODES = ['get', 'post', 'put', 'patch', 'delete'];
  * Une opération peut fixer son module elle-même avec x-mcp-module ; un tag inconnu tombe dans le socle (l'outil n'est jamais perdu).
  */
 const MODULES = {
-  socle: { libelle: 'compte, sites, historique, rapports, outils GPSEM, connaissances', tags: ['Auth', 'Compte', 'Entreprise', 'Site', 'Historique', 'Rapports', 'Outils GPSEM', 'Connaissances'] },
-  seo: { libelle: 'Search Console, GA4, audit, contenus, Screaming Frog, indexation, rédaction, synchro CMS, Opquast, veille', tags: ['Analyses', 'Sources de données', 'Audit', 'Contenus du site', 'Screaming Frog', 'Indexation', 'Rédaction', 'Synchronisation CMS', 'Opquast', 'Veille et tendances'] },
+  socle: { libelle: 'liste des sites, pages, historique, rapports, outils GPSEM, archives du web, mises à jour Google, connaissances', tags: ['Auth', 'Site', 'Historique', 'Rapports', 'Outils GPSEM', 'Connaissances'] },
+  gestion: { libelle: 'compte et entreprise (fiche, informations), sites (création, réglages, mentions légales), historique et jalons datés', tags: ['Compte', 'Entreprise'] },
+  seo: { libelle: 'SEO courant : Search Console, GA4, contenus, mots-clés, maillage, Screaming Frog, indexation, rédaction, synchro CMS, veille', tags: ['Analyses', 'Sources de données', 'Contenus du site', 'Screaming Frog', 'Indexation', 'Rédaction', 'Synchronisation CMS', 'Veille et tendances'] },
+  audit: { libelle: 'audits (lancement, migration / refonte, chute, croissance, contrôle périodique) : rapports d\'audit, crawls et comparaisons, préproduction, plan de redirection, indexation, archives du web, mesure d\'effet, Opquast', tags: ['Audit', 'Opquast', 'Migration'] },
   sea: { libelle: 'conseil publicité : analyse et pilotage Google Ads, Microsoft Ads, Meta Ads, autres régies, intérêts Meta / TikTok, changements à valider, mesure (historique long, MMM, tests)', tags: ['Publicité', 'Mesure'] },
   campagnes: { libelle: 'création de campagnes Google Ads (fiche économique, plans Search / Performance Max / Demand Gen / YouTube / Display, lieux, mots-clés, images, création en pause)', tags: [] },
   local: { libelle: 'SEO local : établissements, fiches, avis, géogrille, publications', tags: ['SEO local'] },
@@ -53,11 +56,46 @@ const MODULES = {
 };
 const ALIAS_MODULES = {
   ads: 'sea', publicite: 'sea', pub: 'sea', conseil: 'sea', creation: 'campagnes', campagne: 'campagnes', 'seo-local': 'local', seolocal: 'local', liens: 'netlinking', backlinks: 'netlinking', link: 'netlinking', tags: 'tracking', tag: 'tracking', consentement: 'tracking', gtm: 'tracking',
+  compte: 'gestion', admin: 'gestion', sites: 'gestion', audits: 'audit', migration: 'audit', refonte: 'audit', chute: 'audit',
 };
 // Outils rangés ailleurs que leur tag : les explorateurs d'intérêts Meta / TikTok (tag Analyses) servent la publicité, les outils transverses le socle
 const MODULE_PAR_CHEMIN = [[/\/(meta|tiktok)\//, 'sea']];
 // Lire les pages du site sert à tous les modules (annonces, fiches, contenus) : dans le socle
-const MODULE_PAR_OUTIL = { getTask: 'socle', searchEverywhere: 'socle', getSitePortfolio: 'socle', listPages: 'socle', getPage: 'socle' };
+const MODULE_PAR_OUTIL = { getTask: 'socle', searchEverywhere: 'socle', getSitePortfolio: 'socle', listPages: 'socle', getPage: 'socle', listSites: 'socle' };
+/**
+ * Modules ajoutés à certains outils, en plus de ceux que déclare la spécification (x-mcp-module) : GPSEM les déclare
+ * lui-même depuis la version qui crée les serveurs gestion et audit ; cette liste fait marcher gpsem-gestion et
+ * gpsem-audit avec une API GPSEM plus ancienne (et ne change rien avec une API à jour).
+ */
+// Rapports d'audit et Opquast : seulement dans gpsem-audit ; fiche entreprise, réglages et mentions : seulement dans gpsem-gestion
+const RAPPORTS_AUDIT = [
+  'listAuditSections', 'getAuditSection', 'listAuditReports', 'createAuditReport', 'getAuditReport', 'listScheduledAudits', 'scheduleAudit', 'deleteScheduledAudit',
+  'listAuditActions', 'updateAuditAction', 'getAuditChanges', 'getAuditSummary', 'writeAuditSummary',
+  'listOpquastAudits', 'createOpquastAudit', 'getOpquastAudit', 'answerOpquastRules', 'updateOpquastCategory',
+];
+const OUTILS_GESTION = ['getEntreprise', 'createSite', 'getCompanyInfo', 'updateCompanyInfo', 'getSiteSettings', 'updateSiteSettings', 'getLegalNotice', 'updateLegalNotice'];
+const MODULES_EN_PLUS = {
+  gestion: OUTILS_GESTION,
+  audit: [
+    ...RAPPORTS_AUDIT,
+    // données lues par un audit (crawls, indexation, Search Console, GA4, mesure…), aussi dans leur module d'origine
+    'getScreamingFrogDashboard', 'listScreamingFrogCrawls', 'launchScreamingFrogCrawl', 'listScreamingFrogActions', 'getScreamingFrogIssue', 'getScreamingFrogPage',
+    'listLinkCorrections', 'getIndexationStatus', 'runIndexTests', 'listIndexingRequests', 'requestIndexing',
+    'querySearchConsole', 'getSearchConsoleOverview', 'getLostPages', 'getKeywordGainsLosses', 'getSearchConsoleFolders', 'getSearchConsoleSitemaps', 'getSearchAppearances',
+    'getDailyPositionDistribution', 'getCannibalisation', 'getClickAlerts', 'addClickAlert', 'checkClickAlerts', 'getClickAlertTriggers', 'getNavrankAnalysis',
+    'queryAnalytics', 'queryBing', 'getContentConversionClasses', 'getSeoConversionsByQuery', 'getSearchBotLogs', 'getPageExtractions', 'runPageExtraction', 'checkUrlsBulk',
+    'getDomainVisibility', 'listOrphanPages', 'getSemanticMap', 'getAiRobots', 'researchKeywords', 'getKeywordResearch', 'listKeywordResearches', 'getContentGap', 'listRankTracking',
+    'startImpactMeasurementV2', 'getMeasurementJob', 'listMeasurementJobs', 'getLegalNotice', 'getSiteSettings',
+  ],
+};
+/** Modules d'un outil : ceux que déclare l'API, corrigés pour une API plus ancienne (voir MODULES_EN_PLUS). */
+function modulesCorriges(operationId, modules) {
+  let m = [...modules];
+  if (RAPPORTS_AUDIT.includes(operationId)) m = m.filter((x) => x !== 'seo');
+  if (OUTILS_GESTION.includes(operationId)) m = m.filter((x) => x !== 'socle');
+  for (const [module, liste] of Object.entries(MODULES_EN_PLUS)) if (liste.includes(operationId) && !m.includes(module)) m.push(module);
+  return m.length ? m : ['socle'];
+}
 
 function lireModules(brut) {
   const noms = String(brut || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[\s,;]+/).filter(Boolean);
@@ -71,7 +109,7 @@ function lireModules(brut) {
   return actifs;
 }
 /**
- * Profils : serveurs nommés « gpsem-seo » et « gpsem-ads » (bin du paquet, ou GPSEM_PROFIL). Un profil borne les
+ * Profils : serveurs nommés « gpsem-seo », « gpsem-ads », « gpsem-netlinking », « gpsem-tracking », « gpsem-audit », « gpsem-gestion » (bin du paquet, ou GPSEM_PROFIL). Un profil borne les
  * modules : GPSEM_MODULES ne peut que réduire la liste (le reste est ignoré). Le jeton à périmètre de l'API fait la
  * même séparation côté serveur.
  */
@@ -80,6 +118,8 @@ const PROFILS = {
   ads: { nom: 'gpsem-ads', libelle: 'GPSEM Ads', domaine: 'publicité (conseil et création de campagnes)', permis: ['sea', 'campagnes'], defaut: ['sea', 'campagnes'] },
   netlinking: { nom: 'gpsem-netlinking', libelle: 'GPSEM Netlinking', domaine: 'netlinking (spots, achat de liens, liens suivis)', permis: ['netlinking'], defaut: ['netlinking'] },
   tracking: { nom: 'gpsem-tracking', libelle: 'GPSEM Tracking', domaine: 'tracking (tags, consentement, GTM, conversions mesurées)', permis: ['tracking'], defaut: ['tracking'] },
+  audit: { nom: 'gpsem-audit', libelle: 'GPSEM Audit', domaine: 'audits de site (lancement, migration / refonte / changement de CMS, chute de trafic, croissance, contrôle périodique)', permis: ['audit'], defaut: ['audit'] },
+  gestion: { nom: 'gpsem-gestion', libelle: 'GPSEM Gestion', domaine: 'gestion du compte et des sites (fiche entreprise, création et réglages des sites, mentions légales, jalons de l\'historique)', permis: ['gestion'], defaut: ['gestion'] },
 };
 const PROFIL = PROFILS[{ liens: 'netlinking' }[String(process.env.GPSEM_PROFIL || '').trim().toLowerCase()] || String(process.env.GPSEM_PROFIL || '').trim().toLowerCase()] || null;
 function modulesDuProfil() {
@@ -97,6 +137,22 @@ function modulesDuProfil() {
 const MODULES_ACTIFS = modulesDuProfil();
 const DECOUVERTE = ['decouverte', 'découverte', 'discovery'].includes(String(process.env.GPSEM_MODE || '').trim().toLowerCase());
 
+/**
+ * Règle des causes qui se chevauchent (étude « Audits », G10), partagée par les consignes SEO et Audit : un événement du
+ * site passe avant une mise à jour Google. GPSEM l'applique lui-même (getLostPages → attribution).
+ */
+const REGLE_CHUTE = `LE SITE D'ABORD : getLostPages (days 28 ou 90) donne attribution — début de la chute (rupture de la courbe), événements
+      du site des 45 jours avant (refonte, migration, CMS, thème, domaine, robots.txt, lots de redirections ou de suppressions, notés dans
+      l'historique) avec leurs contrôles, causes concurrentes, verdict. Un tel événement est une cause candidate PRIORITAIRE sur toute mise à jour
+      Google. Terminer ses contrôles avant de conclure : pages perdues = URL migrées ? redirections (lancer le checkUrlsBulk prêt dans
+      controles[].a_lancer) ; indexation qui passe de l'ancien au nouveau (runIndexTests) ; 404 en hausse ; title et contenus repris. Une mise à
+      jour n'est retenue que si ces contrôles sont propres, si des pages NON concernées chutent aussi, si la chute commence à ± 2 jours du début du
+      déploiement et si le secteur bouge (mises_a_jour[].conditions, statut retenue / possible / peu_probable). Quand deux événements se
+      chevauchent (chevauchement=true), ne JAMAIS annoncer une cause unique : donner les causes concurrentes, la part des pages et des clics
+      perdus de chacune et la confiance, et mesurer chaque événement à part (causes[].mesurer : getEventImpact puis getCounterfactualImpact, sur
+      la bascule puis sur la mise à jour). Sans événement noté, si attribution.question existe (vague de 301, URL disparues, gabarits changés),
+      POSER la question à l'utilisateur au lieu de conclure ; s'il confirme, noter la bascule (addSiteHistorique, code et date donnés).`;
+
 const CONSIGNES = [
   ['socle', `GPSEM est une plateforme SEO et SEA. Ces outils lisent et modifient les données d'un compte GPSEM (entreprise, sites, pages, audits, publicité).
 
@@ -108,7 +164,7 @@ Démarrage : getMe (entreprise du token, quota de sites), puis listSites avec l'
 Les IDs de page, catégorie (category_id) et archive (cpt_id) sont numériques ; ils viennent de listPages, listCategories et listArchives.
 
 Lire beaucoup de données par étapes : les réponses volumineuses sont résumées ou paginées. Commencer par la vue d'ensemble puis descendre :
-- audit : listAuditSections → getAuditSection (résumé, constats, actions priorisées et data_index) → getAuditSection avec data=… ou bloc=… (limit, page) ;
+- audit (serveur gpsem-audit) : listAuditSections → getAuditSection (résumé, constats, actions priorisées et data_index) → getAuditSection avec data=… ou bloc=… (limit, page) ;
 - rapports : listAuditReports → getAuditReport (scores, synthèse, plan d'action) → getAuditReport avec section=… ;
 - cartographie sémantique : getSemanticMap (résumé) → cluster=…, q=…, page_id=…, sort/order, limit/page ;
 - listes (pages, mots-clés, contenus, historique) : limit et page, meta.total donne le volume.
@@ -137,30 +193,31 @@ des fourchettes entre deux captures de l'archive ; un outil « retiré » est un
 Chaque date de gros changement est placée par rapport aux mises à jour Google (champ google : pendant, entre — precedente / suivante avec
 l'écart en jours —, ou a_affiner : relancer avec du / au sur la fourchette). listGoogleUpdates (from, to, type) donne les mises à jour seules.`],
   ['seo', `CAS D'USAGE SEO — enchaîner les outils plutôt que répondre sur un seul chiffre. Toujours dater (quand ça a commencé, sur quelles pages), puis
-chercher ce qui s'est passé à ce moment : sur le site (historique, archives), chez Google (mises à jour), dans les données (Search Console).
+chercher ce qui s'est passé à ce moment : sur le site d'abord (historique, archives), puis chez Google (mises à jour), dans les données (Search Console).
+Un audit complet (chute de trafic, migration, refonte, changement de CMS, lancement, croissance, contrôle périodique) se fait avec le serveur
+gpsem-audit ; ce qui suit est le diagnostic courant.
 
-1. Audit suite à un problème (baisse de trafic, désindexation, piratage) :
+1. Diagnostic d'un problème (baisse de trafic, désindexation, piratage) :
    a. Mesurer et dater : querySearchConsole par date (clics, impressions, position) sur 16 mois, puis par page et par requête sur la période
       avant / après la baisse ; comparer avec la même période l'an passé (saisonnalité). getNavrankAnalysis (tendance, anomalies,
       impact_updates) si le site a des relevés NavRank. Distinguer une baisse générale (tout le site) d'une baisse de quelques pages ou
       d'un type de page (catégories, fiches produit, articles) : ce n'est pas la même cause.
-   b. Google : listGoogleUpdates autour de la date. Si la baisse commence pendant un déploiement : getNavrankAnalysis update=id (4 semaines
+   b. ${REGLE_CHUTE}
+   c. Google, ensuite : listGoogleUpdates autour de la date. Si la baisse commence pendant un déploiement : getNavrankAnalysis update=id (4 semaines
       avant / après). Core update = qualité perçue de l'ensemble du site ; spam / link spam = pratiques (liens, contenus, pages piratées) ;
       helpful content / reviews = contenus. Une coïncidence de dates est un indice, jamais une preuve : le dire.
-   c. Le site : getSiteHistorique (from / to autour de la date) pour les changements tracés ; puis startDifferenceSearch sur 3 à 10 adresses
-      représentatives (accueil, pages qui ont le plus perdu, une page de chaque modèle) sur une période qui encadre la baisse. Lire les
-      dates des gros changements et leur champ google : changement AVANT la mise à jour = il a pu être jugé par elle ; changement APRÈS =
-      souvent une réaction à la baisse (ou sans lien) ; aucun changement = chercher ailleurs (concurrence, liens, technique, Google seul).
-   d. Si changement : inspecter ce qui a bougé — getDifferenceSearch url=… (passages ajoutés / retirés, fichiers CSS et JS), getDifferenceCapture
+   d. Archives : startDifferenceSearch sur 3 à 10 adresses représentatives (accueil, pages qui ont le plus perdu, une page de chaque modèle)
+      sur une période qui encadre la baisse. Lire les dates des gros changements et leur champ google : changement AVANT la mise à jour = il
+      a pu être jugé par elle ; changement APRÈS = souvent une réaction à la baisse (ou sans lien) ; aucun changement = chercher ailleurs.
+      Si changement : inspecter ce qui a bougé — getDifferenceSearch url=… (passages ajoutés / retirés, fichiers CSS et JS), getDifferenceCapture
       (texte, titres, données structurées), outils installés / retirés (changement de CMS, de thème, d'extension, scripts tiers inconnus).
       Piratage : scripts ou domaines tiers apparus, texte ou liens sans rapport avec le sujet du site, title / meta réécrites (spam japonais,
       pharmacie, casino), redirections ; vérifier les pages qui en sont touchées (getPage, desindexations_recentes, getScreamingFrogIssue).
    e. Technique : dernier crawl Screaming Frog (getScreamingFrogDashboard), indexation (getGpsemTool pages_non_indexees,
       desindexations_recentes, activite_google_par_jour). Conclure en hiérarchisant les causes probables, avec les preuves, et un plan d'action.
 
-2. Audit pour améliorer le site : listReportsForSite puis listAuditSections / getAuditSection, listAuditActions ; createAuditReport pour un
-   rapport complet à jour (après un crawl récent). Compléter par listGpsemTools (indexation, pruning, maillage, cannibalisation) et la
-   cartographie sémantique. Justifier avec searchKnowledge.
+2. Améliorer le site : listReportsForSite, listGpsemTools (indexation, pruning, maillage, cannibalisation) et la cartographie sémantique ;
+   les rapports d'audit (sections, actions, rapports complets) sont dans le serveur gpsem-audit. Justifier avec searchKnowledge.
 
 3. Recherche d'amélioration des positions : mots-clés en page 2 (positions 8 à 20 avec impressions : querySearchConsole query + page),
    cannibalisation, pages à mailler et orphelines (listLinkSuggestions, listOrphanPages), getNavrankAnalysis (pépites cachées, clics
@@ -424,11 +481,44 @@ outil liens_internes_recents (tout le site). Avant de proposer du maillage, lire
 Stats rapides d'indexation (getGpsemTool) : activite_google_par_jour, derniers_crawls, dernieres_indexations, desindexations_recentes, indexees_a_risque.
 
 Audit technique à jour : launchScreamingFrogCrawl lance un crawl (de quelques minutes à quelques heures) ; suivre listScreamingFrogCrawls jusqu'au statut
-« importe », puis lire getScreamingFrogDashboard, listScreamingFrogActions, getScreamingFrogIssue. createAuditReport régénère ensuite l'audit.
+« importe », puis lire getScreamingFrogDashboard, listScreamingFrogActions, getScreamingFrogIssue (rapports d'audit complets : serveur gpsem-audit).
 Liens cassés ou redirigés : ne pas corriger les pages une à une, utiliser runLinkCorrection (type 404 = retire les liens internes vers des 404/410, 301 = remplace
 les liens internes redirigés en 301 par leur destination finale (liens externes jamais touchés), boucle = retire les liens vers des boucles de redirection) sur le dernier crawl. Lire d'abord
 listLinkCorrections : une seule correction à la fois par site (409 correction_running, ex. « 404 en cours de nettoyage »), ne pas relancer
-une correction en cours ni une correction déjà terminée depuis le dernier crawl. Suivre listLinkCorrections jusqu'à termine / erreur.
+une correction en cours ni une correction déjà terminée depuis le dernier crawl. Suivre listLinkCorrections jusqu'à termine / erreur.`],
+  ['audit', `AGENT AUDIT — un audit a un MODE et suit toujours le même déroulé : cadrer (objectif chiffré, périmètre, ce qui change, date) → figer un
+point zéro → diagnostiquer (contrôles mécaniques d'abord, jugement ensuite) → faire décider l'humain (ce qui part, ce qui reste, redirections,
+date de bascule, suppressions) → exécuter une seule grosse chose à la fois → mesurer contre le point zéro à J+1, J+7, J+30, J+90. GPSEM fait le
+calcul ; l'agent ne juge que ce qui reste douteux et rédige.
+
+Jalons : chaque événement daté du site se note dans l'historique (addSiteHistorique, à sa date réelle) — 100-01-006 mise en ligne,
+100-01-001 refonte / migration, 100-01-007 changement de CMS, 100-01-002 thème ou gabarits, 100-01-005 domaine / HTTPS, 100-02-003 structure
+d'URL / redirections, 100-01-008 et 100-01-009 début et fin du gel des contenus. Sans jalon, la mesure et l'attribution d'une chute sont fausses.
+
+Point zéro (avant toute refonte, migration ou lancement d'une nouvelle version) : crawl complet récent (launchScreamingFrogCrawl, attendre
+« importe » dans listScreamingFrogCrawls), pages et requêtes sur 16 mois (querySearchConsole dimensions page puis query, avec enregistrer_sous
+si disponible), pages d'entrée GA4 (queryAnalytics), pages qui font 80 % du trafic (à toucher le moins possible), indexation des pages clés
+(runIndexTests). Le noter (addSiteHistorique 100-09-001 « point zéro », date).
+
+Modes :
+- chute de trafic : arbre d'élimination — mesure faussée (tracking) → saisonnalité / demande (même période l'an passé) → technique →
+  action manuelle ou sécurité (à lire dans la Search Console par l'utilisateur : l'API ne les donne pas) → mise à jour Google → piratage.
+  Forme de la courbe : marche brutale sur tout le trafic = panne ; pente au rythme de l'exploration = noindex / robots ; pic puis retour =
+  bug de rapport ; motif répété = saisonnalité ; déclin lent = demande. Toujours segmenter la perte (répertoire ou modèle de page, pays,
+  appareil, type de recherche : getSearchConsoleFolders, querySearchConsole). ${REGLE_CHUTE}
+- migration, refonte, changement de CMS : la première cause de perte est le plan de redirection (absent, partiel, en 302, vers l'accueil,
+  chaîné). Point zéro, puis chaque ancienne URL qui a du trafic, des liens ou des requêtes reçoit une cible équivalente (un type de page vers
+  le même type) ; contrôle par checkUrlsBulk (« ancienne ; attendue » : 301 sans chaîne, arrivée en 200 sur la cible attendue, pas de noindex
+  ni de canonique vers l'ancien domaine ou la préproduction). Jour J : crawler les pages du point zéro, inspecter l'indexation des pages clés,
+  garder la même propriété GA4 ; changement d'adresse dans la Search Console seulement pour un vrai changement de domaine. Après : comparer
+  page par page avec le point zéro (getAuditChanges), suivre l'indexation, garder les redirections au moins un an. Règle de rattrapage : si la
+  nouvelle URL n'est pas encore indexée, remettre l'ancienne ; sinon 301.
+- lancement : noindex levé, robots.txt et sitemap soumis, pas de 404 / 500 / 302 internes, canoniques, aucune page orpheline, suivi
+  analytique en place (serveur gpsem-tracking) ; suivre l'indexation page par page (runIndexTests) plutôt que le rapport de couverture.
+- croissance : mots-clés en positions 2 à 15 triés par intention puis volume, taux de clic sous la courbe attendue pour la position,
+  contenus endormis (positions perdues depuis des mois, liens suffisants), pages à trafic qui convertissent peu
+  (getContentConversionClasses) ; peu de pages, les plus rentables ; mesurer chaque action (getCounterfactualImpact, startImpactMeasurementV2).
+- contrôle périodique : deux audits complets par an suffisent (scheduleAudit).
 
 Rapports d'audit (createAuditReport, type) : resultats = informations générales et résultats (visibilité, positions, trafic, comportement,
 concurrence, historique, marque dans le Knowledge Graph) ; technique = crawl, indexation, maillage, contenus, performance, données structurées ;
@@ -442,6 +532,13 @@ pages : getPage avec content=1, listPages ; mentions légales : getLegalNotice ;
 result conforme / non_conforme et un commentaire qui dit ce qui a été vérifié (pages, source) et, si non conforme, la correction attendue.
 Une règle qui ne peut pas être vérifiée avec les données disponibles reste conforme par défaut mais reçoit un commentaire « à vérifier manuellement ».
 Terminer chaque catégorie par une synthèse (updateOpquastCategory comment). Toutes les réponses restent modifiables dans GPSEM (lien renvoyé).`],
+  ['gestion', `AGENT GESTION — le compte et les sites. getMe (entreprise du jeton, quota de sites), listSites, getSite ; createSite (consomme le
+quota : confirmer avant) ; getSiteSettings / updateSiteSettings (réglages du site) ; getCompanyInfo / updateCompanyInfo (fiche entreprise) ;
+getLegalNotice / updateLegalNotice (mentions légales). Les connexions des sources (Search Console, GA4, Ads, CMS…) se font une fois dans
+l'écran de GPSEM, pas par l'API : le dire à l'utilisateur. Historique : getHistoriqueCodes avant d'écrire ; noter chaque jalon du site à sa
+date réelle avec addSiteHistorique (100-01-006 mise en ligne, 100-01-001 refonte / migration, 100-01-007 changement de CMS, 100-01-002 thème,
+100-01-005 domaine / HTTPS, 100-02-003 structure d'URL, 100-01-008 / 100-01-009 gel des contenus) : les audits (serveur gpsem-audit)
+s'appuient dessus pour attribuer une chute de trafic à la bonne cause.`],
   ['netlinking', `Achat de backlinks (MyBack.link) : lire d'abord getMybacklinkStatus (achat autorisé, plafonds, dépense du mois, crédit, coût des options, ancres déjà utilisées),
 choisir les pages cibles à partir des données GPSEM (pages performantes fragilisées, mots-clés en page 2, backlinks perdus), puis présenter la commande
 (URL, mots-clés, nombre d'articles, options) et n'appeler orderBacklinks qu'après un accord explicite : c'est un achat réel.`],
@@ -476,7 +573,7 @@ function consignes() {
   let entete = `${PROFIL ? `Serveur ${PROFIL.libelle}. ` : ''}Modules chargés : ${charges.join(', ')}.`;
   if (PROFIL) {
     const autres = Object.values(PROFILS).filter((x) => x !== PROFIL).map((x) => `${x.domaine} : serveur ${x.nom}`).join(' ; ');
-    entete += ` Ce serveur traite le ${PROFIL.domaine}. Une demande d'un autre domaine (${autres}) se traite avec l'autre serveur GPSEM :`
+    entete += ` Ce serveur traite : ${PROFIL.domaine}. Une demande d'un autre domaine (${autres}) se traite avec l'autre serveur GPSEM :`
       + ` le dire à l'utilisateur (le même jeton sert à tous les serveurs). Une réponse 403 scope_denied signifie que le jeton est limité à un autre périmètre.`;
   }
   if (absents.length) {
@@ -552,8 +649,8 @@ function outilsDepuisSpec(spec) {
       const parTag = Object.keys(MODULES).find((m) => MODULES[m].tags.includes(tag));
       // x-mcp-module : un module ou une liste (outil utile à plusieurs agents, ex. sea + campagnes)
       const declares = [].concat(op['x-mcp-module'] || []).filter((m) => MODULES[m]);
-      const modules = declares.length ? declares : [MODULE_PAR_OUTIL[op.operationId]
-        || MODULE_PAR_CHEMIN.find(([re]) => re.test(chemin))?.[1] || parTag || 'socle'];
+      const modules = modulesCorriges(op.operationId, declares.length ? declares : [MODULE_PAR_OUTIL[op.operationId]
+        || MODULE_PAR_CHEMIN.find(([re]) => re.test(chemin))?.[1] || parTag || 'socle']);
       const module = modules.join('+');
       const proprietes = {};
       const requis = [];

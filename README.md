@@ -58,14 +58,14 @@ Le paquet contient six serveurs nommés, un par agent. **Le même jeton sert aux
 
 | Serveur | Commande | Modules (socle toujours) | Outils |
 |---|---|---|---|
-| **gpsem-seo** | `npx -y -p github:puples/gpsem-mcp gpsem-seo` | `seo` (SEO courant : Search Console, GA4, contenus, mots-clés, maillage, Screaming Frog, indexation, rédaction, synchro CMS, veille) ; `local` sur demande (`GPSEM_MODULES=seo,local`) | 167 |
-| **gpsem-audit** | `npx -y -p github:puples/gpsem-mcp gpsem-audit` | `audit` : audits de lancement, de migration / refonte / changement de CMS, de chute de trafic, de croissance, contrôle périodique — rapports d'audit, Opquast, crawls et comparaisons, préproduction, plan de redirection, indexation, et les lectures que ces audits demandent (Search Console, pages en chute et attribution des causes, GA4, contrôle d'URL en masse, mesure d'effet) | 99 |
+| **gpsem-seo** | `npx -y -p github:puples/gpsem-mcp gpsem-seo` | `seo` (SEO courant : Search Console, GA4, contenus, mots-clés, maillage, Screaming Frog, indexation, rédaction, synchro CMS, veille) ; `local` sur demande (`GPSEM_MODULES=seo,local`) | 166 |
+| **gpsem-audit** | `npx -y -p github:puples/gpsem-mcp gpsem-audit` | `audit` : audits de lancement, de migration / refonte / changement de CMS, de chute de trafic, de croissance, contrôle périodique — rapports d'audit, Opquast, crawls et comparaisons, préproduction, plan de redirection, indexation, et les lectures que ces audits demandent (Search Console, pages en chute et attribution des causes, GA4, contrôle d'URL en masse, mesure d'effet) | 108 |
 | **gpsem-gestion** | `npx -y -p github:puples/gpsem-mcp gpsem-gestion` | `gestion` : compte et entreprise (fiche, informations), sites (création, réglages, mentions légales), historique et jalons datés | 42 |
 | **gpsem-ads** | `npx -y -p github:puples/gpsem-mcp gpsem-ads` | `sea` (conseil), `campagnes` (création) ; un seul des deux avec `GPSEM_MODULES` | 162 |
 | **gpsem-tracking** | `npx -y -p github:puples/gpsem-mcp gpsem-tracking` | `tracking` (audit des tags, du consentement et des conversions mesurées) + lectures utiles : santé des conversions Google Ads, régies face à GA4, GA4 libre, attribution | 50 |
 | **gpsem-netlinking** | `npx -y -p github:puples/gpsem-mcp gpsem-netlinking` | `netlinking` (spots, achat MyBack.link, liens suivis) + lectures Search Console pour choisir les pages | 54 |
 
-Nombres d'outils mesurés à la 0.27.0 (`npm run check` avec `GPSEM_PROFIL`) sur la spécification en ligne ; le socle compte 34 outils (liste des sites, pages, historique, rapports, outils GPSEM, archives du web, mises à jour Google, mesure d'effet, connaissances). Depuis la 0.27.0, la fiche entreprise, les réglages et les mentions légales des sites et la création de site ne sont plus dans le socle (serveur gpsem-gestion), et les rapports d'audit et Opquast ont quitté gpsem-seo pour gpsem-audit. Un outil peut figurer dans plusieurs serveurs (Search Console, crawls et indexation sont dans gpsem-seo et gpsem-audit). La 0.28.0 ajoute à gpsem-audit, dès que GPSEM les publie, dix outils de migration : listPreprodCrawls, setPreprodCrawlSettings, launchPreprodCrawl, compareCrawls (aussi dans gpsem-seo), buildRedirectPlan, listRedirectPlans, getRedirectPlan, updateRedirectPlanLines, exportRedirectPlan, checkRedirectPlan.
+Nombres d'outils mesurés à la 0.28.0 (`npm run check` avec `GPSEM_PROFIL`) sur la spécification en ligne ; le socle compte 34 outils (liste des sites, pages, historique, rapports, outils GPSEM, archives du web, mises à jour Google, mesure d'effet, connaissances). Depuis la 0.27.0, la fiche entreprise, les réglages et les mentions légales des sites et la création de site ne sont plus dans le socle (serveur gpsem-gestion), et les rapports d'audit et Opquast ont quitté gpsem-seo pour gpsem-audit. Un outil peut figurer dans plusieurs serveurs (Search Console, crawls et indexation sont dans gpsem-seo et gpsem-audit). La 0.28.0 ajoute à gpsem-audit dix outils de migration : listPreprodCrawls, setPreprodCrawlSettings, launchPreprodCrawl, compareCrawls (aussi dans gpsem-seo), buildRedirectPlan, listRedirectPlans, getRedirectPlan, updateRedirectPlanLines, exportRedirectPlan, checkRedirectPlan.
 
 ```bash
 claude mcp add gpsem-seo -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -p github:puples/gpsem-mcp gpsem-seo
@@ -108,14 +108,14 @@ Le token reste sur votre poste : le serveur MCP appelle directement l'API GPSEM,
 
 ### Modules et mode découverte
 
-Avec tous les modules, le serveur décrit plus de 500 outils (523 à la 0.27.0) à l'assistant au début de chaque conversation, soit environ 145 000 tokens. Ne chargez que les modules utiles :
+Avec tous les modules, le serveur décrit plus de 500 outils (533 à la 0.28.0) à l'assistant au début de chaque conversation, soit environ 145 000 tokens. Ne chargez que les modules utiles :
 
 | Module | Contenu | Outils | ≈ tokens |
 |---|---|---|---|
 | socle (toujours) | liste des sites, pages, historique, rapports, outils GPSEM, archives du web, mises à jour Google, mesure d'effet, connaissances | 34 | 10 600 |
 | `gestion` | compte et entreprise, sites (création, réglages, mentions légales) | 8 | 1 600 |
-| `seo` | SEO courant : Search Console, GA4, contenus, mots-clés, maillage, Screaming Frog, indexation, rédaction, synchro CMS, veille | 133 | 39 400 |
-| `audit` | rapports d'audit, Opquast, crawls et comparaisons, préproduction, plan de redirection, et les lectures des audits (Search Console, GA4, indexation, mesure) | 65 | 20 500 |
+| `seo` | SEO courant : Search Console, GA4, contenus, mots-clés, maillage, Screaming Frog, indexation, rédaction, synchro CMS, veille | 134 | 40 400 |
+| `audit` | rapports d'audit, Opquast, crawls et comparaisons, préproduction, plan de redirection, et les lectures des audits (Search Console, GA4, indexation, mesure) | 75 | 24 300 |
 | `sea` | conseil publicité : analyse et pilotage Google Ads, Microsoft Ads, Meta Ads, autres régies, changements à valider ; mesure (historique long, table hebdomadaire, impact v2, contrôle synthétique, modèle de mix média, tests géographiques) | 114 | 30 500 |
 | `campagnes` | création de campagnes Google Ads : fiche économique, plans Search / Performance Max / Demand Gen / YouTube / Display / Shopping, audiences, lieux, mots-clés, images, création en pause | 31 | 13 000 |
 | `local` | SEO local : établissements, fiches, avis, géogrille, publications | 179 | 43 500 |

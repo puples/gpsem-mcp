@@ -259,6 +259,9 @@ d. Suivre chaque lien obtenu ou acheté : addMonitoredLinks (links [{source_url 
    anchor, price, supplier}], contrôlé tout de suite) ; checkMonitoredLinks puis listMonitoredLinks pour les liens perdus ou passés en
    nofollow. Tracer chaque lien externe obtenu dans l'historique (addSiteHistorique, code générique 300-09-001 sur la page cible, date de mise
    en ligne, details : source, ancre, type gratuit / acheté) pour mesurer l'effet ; juger sur 4 à 8 semaines, après le passage de Google.
+e. Liens nouveaux et perdus, ancres : getBacklinkChanges. Désaveu : getDisavowFile calcule les domaines toxiques et le fichier, que GPSEM
+   n'envoie jamais ; le donner à l'utilisateur, qui le relit et le dépose lui-même, seulement en cas d'action manuelle pour liens
+   artificiels ou de schéma de liens connu (Google ignore déjà la plupart des liens de spam).
 
 Liens obtenus soi-même (ninjalinking, JAMAIS d'achat) : getLinkSpotSettings (cibles du site : site, entreprise, personne ; pays ;
    langues ; inscriptions par semaine au plus ; black hat autorisé ou non) ; listLinkPlansToDo (liens planifiés à réaliser) ;
@@ -506,7 +509,9 @@ si disponible), pages d'entrée GA4 (queryAnalytics), pages qui font 80 % du tra
 
 Modes :
 - chute de trafic : arbre d'élimination — mesure faussée (tracking) → saisonnalité / demande (même période l'an passé) → technique →
-  action manuelle ou sécurité (à lire dans la Search Console par l'utilisateur : l'API ne les donne pas) → mise à jour Google → piratage.
+  action manuelle ou sécurité (à lire dans la Search Console par l'utilisateur : l'API ne les donne pas) → mise à jour Google → piratage
+  (getInjectedSpamSignals : pages hors du crawl, requêtes en écriture étrangère, mots du spam ; verdict spam_probable → faire confirmer par
+  l'utilisateur dans la Search Console, Problèmes de sécurité et Inspection de l'URL) ; attaque de liens : getBacklinkChanges.
   Forme de la courbe : marche brutale sur tout le trafic = panne ; pente au rythme de l'exploration = noindex / robots ; pic puis retour =
   bug de rapport ; motif répété = saisonnalité ; déclin lent = demande. Toujours segmenter la perte (répertoire ou modèle de page, pays,
   appareil, type de recherche : getSearchConsoleFolders, querySearchConsole). ${REGLE_CHUTE}
@@ -520,7 +525,10 @@ Modes :
   (jamais l'accueil par défaut : 410 si le contenu est retiré), puis exportRedirectPlan (htaccess, nginx, wordpress, shopify) et donner le
   fichier à poser. Après la bascule : checkRedirectPlan (301 sans chaîne, arrivée en 200 sur la cible prévue) ; pour une liste libre,
   checkUrlsBulk (« ancienne ; attendue », pas de noindex ni de canonique vers l'ancien domaine ou la préproduction). Jour J : crawler les pages du point zéro, inspecter l'indexation des pages clés,
-  garder la même propriété GA4 ; changement d'adresse dans la Search Console seulement pour un vrai changement de domaine. Après : comparer
+  garder la même propriété GA4 ; changement d'adresse dans la Search Console seulement pour un vrai changement de domaine (alors
+  setDomainMigration : ancienne propriété, date de bascule ; suivre getDomainMigration : transfert du trafic, part restante de l'ancien
+  domaine, pages de chaque domaine dans les résultats ; journal du serveur de l'ancien domaine par importSearchBotLogs ; liens vers les
+  anciennes adresses par getBacklinkChanges). Après : comparer
   page par page avec le point zéro (getAuditChanges), suivre l'indexation, garder les redirections au moins un an. Règle de rattrapage : si la
   nouvelle URL n'est pas encore indexée, remettre l'ancienne ; sinon 301.
 - lancement : noindex levé, robots.txt et sitemap soumis, pas de 404 / 500 / 302 internes, canoniques, aucune page orpheline, suivi

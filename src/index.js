@@ -513,7 +513,8 @@ Modes :
   (getInjectedSpamSignals : pages hors du crawl, requêtes en écriture étrangère, mots du spam ; verdict spam_probable → faire confirmer par
   l'utilisateur dans la Search Console, Problèmes de sécurité et Inspection de l'URL) ; attaque de liens : getBacklinkChanges.
   Forme de la courbe : marche brutale sur tout le trafic = panne ; pente au rythme de l'exploration = noindex / robots ; pic puis retour =
-  bug de rapport ; motif répété = saisonnalité ; déclin lent = demande. Toujours segmenter la perte (répertoire ou modèle de page, pays,
+  bug de rapport ; motif répété = saisonnalité ; déclin lent = demande ou contenus qui s'éteignent (getDormantContent : pages en déclin
+  continu depuis un an, pages indexées sans impression). Toujours segmenter la perte (répertoire ou modèle de page, pays,
   appareil, type de recherche : getSearchConsoleFolders, querySearchConsole). ${REGLE_CHUTE}
 - migration, refonte, changement de CMS : la première cause de perte est le plan de redirection (absent, partiel, en 302, vers l'accueil,
   chaîné). Point zéro ; préproduction rattachée au site (setPreprodCrawlSettings : url sur un autre hôte, login / password HTTP, robots et
@@ -533,10 +534,15 @@ Modes :
   nouvelle URL n'est pas encore indexée, remettre l'ancienne ; sinon 301.
 - lancement : noindex levé, robots.txt et sitemap soumis, pas de 404 / 500 / 302 internes, canoniques, aucune page orpheline, suivi
   analytique en place (serveur gpsem-tracking) ; suivre l'indexation page par page (runIndexTests) plutôt que le rapport de couverture.
-- croissance : mots-clés en positions 2 à 15 triés par intention puis volume, taux de clic sous la courbe attendue pour la position,
-  contenus endormis (positions perdues depuis des mois, liens suffisants), pages à trafic qui convertissent peu
-  (getContentConversionClasses) ; peu de pages, les plus rentables ; mesurer chaque action (getCounterfactualImpact, startImpactMeasurementV2).
-- contrôle périodique : deux audits complets par an suffisent (scheduleAudit).
+- croissance : potentiel chiffré d'abord (getTrafficPotential : clics gagnables par page, group_by=tag pour les groupes de requêtes,
+  d'après la courbe de CTR du site ; toujours citer son champ hypothese avec les chiffres, et présenter le total comme un plafond
+  théorique, pas une prévision), mots-clés en positions 2 à 15 triés par intention puis volume, taux de clic sous la courbe attendue pour
+  la position, contenu endormi (getDormantContent : pages indexées sans clic ni impression depuis months mois, pages en déclin continu ;
+  sa suggestion mettre_a_jour / fusionner / rediriger / supprimer est une règle fixe : la soumettre à l'utilisateur page par page, ne
+  jamais supprimer ni rediriger soi-même), pages à trafic qui convertissent peu (getContentConversionClasses) ; peu de pages, les plus
+  rentables ; mesurer chaque action (getCounterfactualImpact, startImpactMeasurementV2).
+- contrôle périodique : deux audits complets par an suffisent (scheduleAudit) ; ils contiennent le potentiel chiffré et le contenu endormi.
+  Entre deux, getTrafficPotential et getDormantContent suffisent pour suivre les chantiers.
 
 Rapports d'audit (createAuditReport, type) : resultats = informations générales et résultats (visibilité, positions, trafic, comportement,
 concurrence, historique, marque dans le Knowledge Graph) ; technique = crawl, indexation, maillage, contenus, performance, données structurées ;

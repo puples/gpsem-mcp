@@ -52,12 +52,13 @@ Dans le fichier de configuration MCP du client (`claude_desktop_config.json`, `.
 }
 ```
 
-### Six serveurs : GPSEM SEO, Audit, Gestion, Ads, Netlinking, Tracking
+### Sept serveurs : GPSEM Plan, SEO, Audit, Gestion, Ads, Netlinking, Tracking
 
-Le paquet contient six serveurs nommés, un par agent. **Le même jeton sert aux six** (jeton « Tout GPSEM »). Pour cloisonner un agent, un jeton peut aussi être limité à un domaine (fiche entreprise → *API GPSEM* → *Périmètre*) : GPSEM refuse alors toute opération hors domaine (`403 scope_denied`), même appelée directement.
+Le paquet contient sept serveurs nommés, un par agent. **Le même jeton sert aux sept** (jeton « Tout GPSEM »). Pour cloisonner un agent, un jeton peut aussi être limité à un domaine (fiche entreprise → *API GPSEM* → *Périmètre*) : GPSEM refuse alors toute opération hors domaine (`403 scope_denied`), même appelée directement.
 
 | Serveur | Commande | Modules (socle toujours) | Outils |
 |---|---|---|---|
+| **gpsem-plan** | `npx -y -p github:puples/gpsem-mcp gpsem-plan` | `plan` : quoi faire cette semaine, les semaines et les mois qui suivent, ambition et indicateurs, suivi des effets, pages à mieux lier. Opérationnel : l'audit technique est dans gpsem-audit. À brancher à côté des autres : chaque action donne les outils à appeler, leur serveur et leurs paramètres | 11 |
 | **gpsem-seo** | `npx -y -p github:puples/gpsem-mcp gpsem-seo` | `seo` (SEO courant : Search Console, GA4, contenus, mots-clés, maillage, Screaming Frog, indexation, rédaction, synchro CMS, veille) ; `local` sur demande (`GPSEM_MODULES=seo,local`) | 172 |
 | **gpsem-audit** | `npx -y -p github:puples/gpsem-mcp gpsem-audit` | `audit` : audits de lancement, de migration / refonte / changement de CMS, de chute de trafic, de croissance, contrôle périodique — rapports d'audit, Opquast, crawls et comparaisons, préproduction, plan de redirection, indexation, et les lectures que ces audits demandent (Search Console, pages en chute et attribution des causes, GA4, contrôle d'URL en masse, mesure d'effet) | 117 |
 | **gpsem-gestion** | `npx -y -p github:puples/gpsem-mcp gpsem-gestion` | `gestion` : compte et entreprise (fiche, informations), sites (création, réglages, mentions légales), historique et jalons datés | 42 |
@@ -68,6 +69,7 @@ Le paquet contient six serveurs nommés, un par agent. **Le même jeton sert aux
 Nombres d'outils mesurés à la 0.30.0 (`npm run check` avec `GPSEM_PROFIL`) sur la spécification en ligne ; le socle compte 34 outils (liste des sites, pages, historique, rapports, outils GPSEM, archives du web, mises à jour Google, mesure d'effet, connaissances). Depuis la 0.27.0, la fiche entreprise, les réglages et les mentions légales des sites et la création de site ne sont plus dans le socle (serveur gpsem-gestion), et les rapports d'audit et Opquast ont quitté gpsem-seo pour gpsem-audit. Un outil peut figurer dans plusieurs serveurs (Search Console, crawls et indexation sont dans gpsem-seo et gpsem-audit). La 0.30.0 ajoute getTrafficPotential (potentiel chiffré : clics gagnables par page ou groupe de requêtes) et getDormantContent (contenu endormi), aussi dans gpsem-seo. La 0.29.0 ajoute getInjectedSpamSignals (spam injecté), getBacklinkChanges et getDisavowFile (aussi dans gpsem-netlinking), getDomainMigration et setDomainMigration (changement de domaine), importSearchBotLogs (journaux serveur). La 0.28.0 ajoute à gpsem-audit dix outils de migration : listPreprodCrawls, setPreprodCrawlSettings, launchPreprodCrawl, compareCrawls (aussi dans gpsem-seo), buildRedirectPlan, listRedirectPlans, getRedirectPlan, updateRedirectPlanLines, exportRedirectPlan, checkRedirectPlan.
 
 ```bash
+claude mcp add gpsem-plan -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -p github:puples/gpsem-mcp gpsem-plan
 claude mcp add gpsem-seo -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -p github:puples/gpsem-mcp gpsem-seo
 claude mcp add gpsem-ads -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -p github:puples/gpsem-mcp gpsem-ads
 claude mcp add gpsem-netlinking -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -p github:puples/gpsem-mcp gpsem-netlinking
@@ -79,6 +81,7 @@ claude mcp add gpsem-gestion -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -p g
 ```json
 {
   "mcpServers": {
+    "gpsem-plan": { "command": "npx", "args": ["-y", "-p", "github:puples/gpsem-mcp", "gpsem-plan"], "env": { "GPSEM_API_TOKEN": "gpsem_votre_token" } },
     "gpsem-seo": { "command": "npx", "args": ["-y", "-p", "github:puples/gpsem-mcp", "gpsem-seo"], "env": { "GPSEM_API_TOKEN": "gpsem_votre_token" } },
     "gpsem-ads": { "command": "npx", "args": ["-y", "-p", "github:puples/gpsem-mcp", "gpsem-ads"], "env": { "GPSEM_API_TOKEN": "gpsem_votre_token" } },
     "gpsem-netlinking": { "command": "npx", "args": ["-y", "-p", "github:puples/gpsem-mcp", "gpsem-netlinking"], "env": { "GPSEM_API_TOKEN": "gpsem_votre_token" } },
@@ -88,7 +91,7 @@ claude mcp add gpsem-gestion -e GPSEM_API_TOKEN=gpsem_votre_token -- npx -y -p g
 }
 ```
 
-Dans un serveur nommé, `GPSEM_MODULES` ne peut que réduire la liste : un module d'un autre serveur est ignoré (avec un message). `GPSEM_PROFIL=seo`, `ads`, `netlinking`, `tracking`, `audit` ou `gestion` fait la même chose avec la commande `gpsem-mcp` d'origine ; sans profil, `gpsem-mcp` reste le serveur complet. Le **mode découverte** (`GPSEM_MODE=decouverte`) marche avec chaque serveur : 3 outils, et `findTools` ne cherche que dans le domaine du serveur.
+Dans un serveur nommé, `GPSEM_MODULES` ne peut que réduire la liste : un module d'un autre serveur est ignoré (avec un message). `GPSEM_PROFIL=plan`, `seo`, `ads`, `netlinking`, `tracking`, `audit` ou `gestion` fait la même chose avec la commande `gpsem-mcp` d'origine ; sans profil, `gpsem-mcp` reste le serveur complet. Le **mode découverte** (`GPSEM_MODE=decouverte`) marche avec chaque serveur : 3 outils, et `findTools` ne cherche que dans le domaine du serveur.
 
 ### Variables d'environnement
 
@@ -101,7 +104,7 @@ Dans un serveur nommé, `GPSEM_MODULES` ne peut que réduire la liste : un modul
 | `GPSEM_EXPORT_DIR` | facultatif | Dossier où l'assistant peut enregistrer les réponses complètes en fichier (voir *Export en fichier*). Absent : pas d'export en fichier |
 | `GPSEM_EXPORT_MAX_PAGES` | facultatif | Nombre maximal de pages enchaînées par `toutes_les_pages` (défaut 200) |
 | `GPSEM_MODULES` | facultatif | Modules chargés, séparés par des virgules : `gestion`, `seo`, `audit`, `sea`, `campagnes`, `local`, `netlinking`, `tracking` (le socle est toujours chargé). Absent : tous les modules |
-| `GPSEM_PROFIL` | facultatif | `seo`, `audit`, `gestion`, `ads`, `netlinking` ou `tracking` : borne les modules comme les serveurs nommés |
+| `GPSEM_PROFIL` | facultatif | `plan`, `seo`, `audit`, `gestion`, `ads`, `netlinking` ou `tracking` : borne les modules comme les serveurs nommés |
 | `GPSEM_MODE` | facultatif | `decouverte` : 3 outils seulement (`findTools`, `describeTool`, `callTool`) au lieu de la liste complète. Absent : liste complète |
 
 Le token reste sur votre poste : le serveur MCP appelle directement l'API GPSEM, sans intermédiaire.

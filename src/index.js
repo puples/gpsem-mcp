@@ -15,7 +15,7 @@
  *                                  (arguments enregistrer_sous et toutes_les_pages) ; absent : pas d'export en fichier
  *   GPSEM_EXPORT_MAX_PAGES (facultatif) nombre maximal de pages enchaînées par toutes_les_pages (défaut 200)
  *   GPSEM_MODULES    (facultatif)  modules chargés : gestion, seo, audit, sea, campagnes, local, netlinking, tracking (socle toujours) ; absent = tous
- *   GPSEM_PROFIL     (facultatif)  seo, ads, netlinking, tracking, audit ou gestion : serveur nommé gpsem-seo / gpsem-ads / gpsem-netlinking /
+ *   GPSEM_PROFIL     (facultatif)  plan, seo, ads, netlinking, tracking, audit ou gestion : serveur nommé gpsem-plan / gpsem-seo / gpsem-ads / gpsem-netlinking /
  *                                  gpsem-tracking / gpsem-audit / gpsem-gestion
  *                                  (aussi par les commandes du même nom)
  *   GPSEM_MODE       (facultatif)  decouverte = 3 outils (findTools, describeTool, callTool) au lieu de la liste complète
@@ -52,6 +52,7 @@ const MODULES = {
   campagnes: { libelle: 'création de campagnes Google Ads (fiche économique, plans Search / Performance Max / Demand Gen / YouTube / Display, lieux, mots-clés, images, création en pause)', tags: [] },
   local: { libelle: 'SEO local : établissements, fiches, avis, géogrille, publications', tags: ['SEO local'] },
   netlinking: { libelle: 'backlinks, achat MyBack.link, spots de liens', tags: ['Backlinks', 'Spots de liens'] },
+  plan: { libelle: 'plan opérationnel : actions de la semaine et suivantes, ambition, indicateurs, suivi des effets, pages à mieux lier', tags: ['Plan d\'action'] },
   tracking: { libelle: 'audit du tracking : tags mesurés dans un navigateur, consentement et Consent Mode, conteneur GTM publié, conversions, plan de marquage, surveillance', tags: ['Tracking'] },
 };
 const ALIAS_MODULES = {
@@ -114,6 +115,9 @@ function lireModules(brut) {
  * même séparation côté serveur.
  */
 const PROFILS = {
+  // socle : les seuls outils du socle chargés ici. Ce serveur se branche à côté des autres : peu d'outils, consignes courtes.
+  plan: { nom: 'gpsem-plan', libelle: 'GPSEM Plan', domaine: 'quoi faire sur un site, cette semaine et les mois qui suivent (plan opérationnel, pas l\'audit technique)', permis: ['plan'], defaut: ['plan'],
+    socle: ['listSites', 'getPage', 'getTask', 'getToolDirectory'] },
   seo: { nom: 'gpsem-seo', libelle: 'GPSEM SEO', domaine: 'SEO (et SEO local)', permis: ['seo', 'local'], defaut: ['seo'] },
   ads: { nom: 'gpsem-ads', libelle: 'GPSEM Ads', domaine: 'publicité (conseil et création de campagnes)', permis: ['sea', 'campagnes'], defaut: ['sea', 'campagnes'] },
   netlinking: { nom: 'gpsem-netlinking', libelle: 'GPSEM Netlinking', domaine: 'netlinking (spots, achat de liens, liens suivis)', permis: ['netlinking'], defaut: ['netlinking'] },
@@ -135,6 +139,8 @@ function modulesDuProfil() {
   return actifs;
 }
 const MODULES_ACTIFS = modulesDuProfil();
+/** Outil chargé par ce serveur : un de ses modules est actif ; un profil peut ne garder qu'une partie du socle. */
+const charge = (o) => o.modules.some((m) => MODULES_ACTIFS.has(m) && (m !== 'socle' || !PROFIL?.socle || PROFIL.socle.includes(o.definition.name)));
 const DECOUVERTE = ['decouverte', 'découverte', 'discovery'].includes(String(process.env.GPSEM_MODE || '').trim().toLowerCase());
 
 /**
@@ -157,12 +163,52 @@ const REGLE_CHUTE = `LE SITE D'ABORD : getLostPages (days 28 ou 90) donne attrib
       trop_espacees = écrire « changement possible, archives trop espacées pour le dater », croiser avec l'historique des crawls et ce que
       l'on observe du site, et ne pas conclure à la mise à jour Google. Un changement des archives se fait confirmer par l'utilisateur, puis noter.`;
 
+/** Consignes du serveur gpsem-plan : complètes à elles seules, les autres serveurs GPSEM ont les leurs. */
+const CONSIGNES_PLAN = `GPSEM Plan dit quoi faire sur un site pour gagner des visites et des ventes : cette semaine, les semaines et les mois qui suivent,
+avec un objectif chiffré et les indicateurs à suivre. C'est un plan d'action, pas un audit technique : « audite le site », migration,
+refonte ou qualité technique se traitent avec le serveur gpsem-audit.
+
+Quel outil pour quelle question :
+- « par quel site commencer ? » → getSitesPlan.
+- « on fait quoi ? », « le plan de la semaine » → getNextActions(siteId).
+- « et ensuite ? », « les prochains mois » → getNextActions vue=prochaines.
+- « quel objectif ? », « quels indicateurs suivre ? », « où en est-on ? » → getNextActions vue=objectifs, puis vue=suivi.
+- « pourquoi pas telle page ? » → getNextActions vue=attente.
+- « j'ai deux heures » → getNextActions minutes=120.
+- « quelles pages mieux lier ? », « quels articles écrire ? » → getLinkingPriorities.
+Le siteId vient de listSites ou de getSitesPlan.
+
+Faire une action : getActionDetail(actionId) donne « appels », les outils à appeler dans l'ordre, chacun avec son serveur MCP (gpsem-seo,
+gpsem-netlinking, gpsem-tracking) et ses paramètres prêts. Les suivre. Si ce serveur n'est pas branché, donner les étapes et le lien
+de l'écran GPSEM (liens). Un appel marqué ecrit=true modifie le site ou le compte : demander l'accord avant.
+Une fois l'action faite, answerNextAction etat=cochee : GPSEM vérifie ensuite que Google a relu la page et mesure l'effet. Sans cela,
+rien n'est mesuré. « Plus tard » = reportee, « non » = refusee, avec le motif.
+
+Règles :
+- Donner les actions dans l'ordre reçu, avec la raison et le temps. Ne pas refaire le tri, ne pas ajouter d'action de son cru.
+- Les gains classent les actions, ils ne promettent rien. Dire ce_qui_manque, une fois.
+- Ne pas toucher à une page en attente : Google ne l'a pas encore relue, ou elle monte déjà.
+- Améliorer et lier l'existant avant d'écrire. Un nouvel article seulement si le plan le propose, après analyzeExternalContent (gpsem-seo) ;
+  si une page répond déjà à la recherche, la compléter. Jamais deux pages sur la même recherche.
+- L'ambition est le choix de l'utilisateur : lui montrer les niveaux prudent et ambitieux, puis updatePlanSettings.
+- recheckNextActions après un réassort, une réparation ou un incident, pas à chaque question : le site est déjà contrôlé chaque nuit.
+- Le champ rappels se donne une fois, sans juger et sans bloquer.`;
+
 const CONSIGNES = [
   ['socle', `GPSEM est une plateforme SEO et SEA. Ces outils lisent et modifient les données d'un compte GPSEM (entreprise, sites, pages, audits, publicité).
 
 Catalogue des rapports : listReportsForSite (ou listReports) donne tous les rapports disponibles — chaque section / question de l'audit complet,
 chaque problème Screaming Frog relevé, NavRank / ClickRank, Opquast, sources de données — avec l'outil et les arguments à utiliser, et ce qui est
 disponible pour le site. Le résumé ci-dessous (fin des consignes) liste les rapports ; le catalogue complet est aussi la ressource gpsem://rapports.
+
+« On fait quoi ? », « par où commencer ? », « le plan de la semaine » : getNextActions d'abord (serveur gpsem-plan s'il n'est pas chargé ici). Il donne les actions déjà triées (ventes, stock, marge,
+modifications pas encore relues par Google), avec pour chacune l'outil à appeler ensuite. Les présenter dans l'ordre, avec la raison et le temps, sans refaire
+le tri. Dire ce qui attend et pourquoi, ce qui a changé dans le plan, et ce qui manque pour mieux décider. Avant d'agir sur une page, vérifier la cause avec
+l'outil indiqué. Une action terminée se marque avec answerNextAction ; après un réassort ou un incident, recheckNextActions.
+Autre demande large (« le trafic baisse », « un plan sur 6 mois ») : getToolDirectory d'abord. Sans paramètre,
+il donne les questions et les parcours ; parcours=chute, stagnation, occasion ou plan donne les outils à appeler dans l'ordre et la règle à suivre.
+Répondre par peu d'actions, chacune avec sa page, sa raison et sa date de contrôle, pas par un rapport. Vérifier soi-même ce qu'un outil peut
+vérifier au lieu de le demander. Améliorer l'existant (page, profondeur, liens internes) avant de proposer un nouveau contenu.
 
 Démarrage : getMe (entreprise du token, quota de sites), puis listSites avec l'id de l'entreprise pour obtenir les siteId (identifiants encodés, ex. « Wl2Ljya96q »).
 Les IDs de page, catégorie (category_id) et archive (cpt_id) sont numériques ; ils viennent de listPages, listCategories et listArchives.
@@ -202,6 +248,10 @@ Un audit complet (chute de trafic, migration, refonte, changement de CMS, lancem
 gpsem-audit ; ce qui suit est le diagnostic courant.
 
 1. Diagnostic d'un problème (baisse de trafic, désindexation, piratage) :
+   0. Chiffres fiables ? getAbnormalClicks : clics en page 2 ou au-delà avec un taux de clic impossible à cette place. S'il y en a, juger sans eux et
+      donner le champ rappel une seule fois. Black hat (faux clics, liens achetés, réseaux de sites) : chaque site choisit et en est
+      responsable. Rappeler le risque en une ligne, sans juger, sans enquêter sur l'auteur, sans bloquer, et ne pas le proposer
+      soi-même. Ne pas donner d'avis juridique sur l'activité du site. getGscTable brand=hors abnormal=sans : les vraies baisses, requête par requête.
    a. Mesurer et dater : querySearchConsole par date (clics, impressions, position) sur 16 mois, puis par page et par requête sur la période
       avant / après la baisse ; comparer avec la même période l'an passé (saisonnalité). getNavrankAnalysis (tendance, anomalies,
       impact_updates) si le site a des relevés NavRank. Distinguer une baisse générale (tout le site) d'une baisse de quelques pages ou
@@ -591,6 +641,7 @@ Les traitements longs renvoient un task_id à suivre avec getTask, ou un statut 
 
 /** Consignes envoyées au client : sections des modules chargés, et l'état des modules pour que l'assistant sache quoi demander. */
 function consignes() {
+  if (PROFIL?.socle) return CONSIGNES_PLAN;
   const charges = Object.keys(MODULES).filter((m) => MODULES_ACTIFS.has(m));
   const absents = Object.keys(MODULES).filter((m) => !MODULES_ACTIFS.has(m) && (!PROFIL || PROFIL.permis.includes(m)));
   const parties = CONSIGNES.filter(([m]) => MODULES_ACTIFS.has(m)).map(([, t]) => t.trim());
@@ -1008,7 +1059,7 @@ async function outils() {
 
 /** Outils des modules chargés (GPSEM_MODULES). */
 async function outilsActifs() {
-  return (await outils()).filter((o) => o.modules.some((m) => MODULES_ACTIFS.has(m)));
+  return (await outils()).filter(charge);
 }
 
 /** Appel d'un outil GPSEM avec ses arguments, export en fichier compris ; renvoie le résultat MCP. */
@@ -1195,7 +1246,7 @@ async function decouvrir(nom, args = {}) {
 async function main() {
   if (process.argv.includes('--list-tools')) {
     const tous = await outils();
-    for (const o of tous.filter((x) => x.modules.some((m) => MODULES_ACTIFS.has(m)))) {
+    for (const o of tous.filter(charge)) {
       console.log(`${o.definition.name.padEnd(32)} ${o.module.padEnd(11)} ${o.methode.toUpperCase().padEnd(6)} ${o.chemin}`);
     }
     console.log('\nModule       outils   ≈ tokens   chargé');
@@ -1221,7 +1272,7 @@ async function main() {
   }
 
   const server = new Server({ name: PROFIL ? PROFIL.nom : 'gpsem', version: VERSION },
-    { capabilities: { tools: {}, resources: {} }, instructions: consignes() + (await resumeRapports()) });
+    { capabilities: { tools: {}, resources: {} }, instructions: consignes() + (PROFIL?.socle ? '' : await resumeRapports()) });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: DECOUVERTE ? OUTILS_DECOUVERTE.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }))
